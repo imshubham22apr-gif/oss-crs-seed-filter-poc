@@ -1,0 +1,19 @@
+# Custom compose configuration: png-seed-filter + crs-libfuzzer
+# Uses the same target, infrastructure, and fuzzer budget as baseline-libfuzzer.yaml
+
+run_env: local
+docker_registry: local
+
+oss_crs_infra:
+  cpuset: "0-3"
+  memory: "16G"
+
+png-seed-filter:
+  cpuset: "0-3"
+  memory: "2G"
+  source:
+    local_path: ..
+
+crs-libfuzzer:
+  cpuset: "4-7"
+  memory: "16G"

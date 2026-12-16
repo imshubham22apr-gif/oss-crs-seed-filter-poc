@@ -1,0 +1,28 @@
+name: png-seed-filter
+type:
+  - seed-filter
+version: "0.1.0"
+docker_registry: "local"
+
+prepare_phase:
+  hcl: oss-crs/build.hcl
+
+target_build_phase: []
+
+crs_run_phase:
+  seed-filter:
+    dockerfile: oss-crs/Dockerfile
+
+supported_target:
+  mode:
+    - full
+  language:
+    - c
+    - c++
+  sanitizer:
+    - address
+    - undefined
+  architecture:
+    - x86_64
+  fuzzing_engine:
+    - libfuzzer

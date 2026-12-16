@@ -1,0 +1,13 @@
+# Baseline compose configuration for OSS-CRS libFuzzer
+# Matches upstream example/crs-libfuzzer/compose.yaml at commit 39592dcb66b30df429c6446729f16a9def1fffc2
+
+run_env: local
+docker_registry: local
+
+oss_crs_infra:
+  cpuset: "0-3"
+  memory: "16G"
+
+crs-libfuzzer:
+  cpuset: "4-7"
+  memory: "16G"
