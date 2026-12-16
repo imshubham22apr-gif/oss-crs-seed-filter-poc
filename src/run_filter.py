@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+import tempfile
 
 from png_seed_filter import FilterConfig, filter_seeds, write_report
 
@@ -19,25 +21,16 @@ def _default_input_dir() -> Path:
     return Path("testdata/corpus")
 
 
-def _default_output_dir() -> Path:
-    submit_dir = os.environ.get("OSS_CRS_SUBMIT_DIR")
-    if submit_dir:
-        return Path(submit_dir) / "seeds"
-    return Path("results/filtered_seeds")
-
-
-def _submit_via_libcrs(output_dir: Path) -> None:
-    if not os.environ.get("OSS_CRS_SUBMIT_DIR"):
-        return
+def _submit_via_libcrs(staged_dir: Path) -> None:
     libcrs = shutil.which("libCRS")
     if not libcrs:
-        return
-    for seed_file in sorted(output_dir.iterdir()):
+        raise RuntimeError("OSS_CRS_SUBMIT_DIR is set but 'libCRS' is not available on PATH")
+    for seed_file in sorted(staged_dir.iterdir()):
         if seed_file.is_file():
             subprocess.run([libcrs, "submit", "seed", str(seed_file)], check=True)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run PNG structure-aware seed filter.")
     parser.add_argument(
         "--input-dir",
@@ -48,8 +41,8 @@ def main() -> int:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=_default_output_dir(),
-        help="Output seed directory (defaults to OSS_CRS_SUBMIT_DIR/seeds or results/filtered_seeds)",
+        default=None,
+        help="Output/staging directory (defaults to results/filtered_seeds in standalone mode, or a temp staging dir when OSS_CRS_SUBMIT_DIR is set)",
     )
     parser.add_argument(
         "--report",
@@ -64,13 +57,33 @@ def main() -> int:
         default="png-aware",
         help="Filtering mode: png-aware (default) or exact-dedup-only",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
+    submit_dir = os.environ.get("OSS_CRS_SUBMIT_DIR")
     input_files = list(args.input_dir.rglob("*")) if args.input_dir.exists() else []
     cfg = FilterConfig(max_output_seeds=args.max_output_seeds, mode=args.mode)
-    report = filter_seeds(input_files, args.output_dir, cfg, input_root=args.input_dir)
-    write_report(report, args.report)
-    _submit_via_libcrs(args.output_dir)
+
+    if submit_dir and args.output_dir is None:
+        with tempfile.TemporaryDirectory(prefix="png-seed-filter-stage-") as tmp_stage:
+            stage_dir = Path(tmp_stage)
+            report = filter_seeds(input_files, stage_dir, cfg, input_root=args.input_dir)
+            write_report(report, args.report)
+            try:
+                _submit_via_libcrs(stage_dir)
+            except (RuntimeError, subprocess.CalledProcessError) as exc:
+                print(f"[png-seed-filter] ERROR: {exc}", file=sys.stderr)
+                return 1
+    else:
+        out_dir = args.output_dir or Path("results/filtered_seeds")
+        report = filter_seeds(input_files, out_dir, cfg, input_root=args.input_dir)
+        write_report(report, args.report)
+        if submit_dir:
+            try:
+                _submit_via_libcrs(out_dir)
+            except (RuntimeError, subprocess.CalledProcessError) as exc:
+                print(f"[png-seed-filter] ERROR: {exc}", file=sys.stderr)
+                return 1
+
     print(
         f"[png-seed-filter] processed={report['input_count']} "
         f"retained={report['retained_count']} rejected={report['rejected_count']} "

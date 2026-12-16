@@ -5,6 +5,8 @@
   },
   "target": {
     "oss_fuzz_project": "https://github.com/google/oss-fuzz/tree/master/projects/libpng",
+    "oss_fuzz_commit": "unpinned (local OSS-Fuzz checkout not yet pinned)",
+    "libpng_version": "unpinned (follows OSS-Fuzz project)",
     "harness": "libpng_read_fuzzer",
     "language": "c++",
     "sanitizer": "address",

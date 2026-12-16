@@ -61,14 +61,14 @@ uv run oss-crs run --compose-file compose/custom-seed-filter.yaml --fuzz-proj-pa
 ```
 
 ## 10. Measured Results (2026-12-16)
-- **Unit tests**: `3/3` passed in `0.043s`.
-- **Offline seed-filter run** (`results/filter_report.json`):
-  - Initial seeds: `9` (`575` bytes)
-  - Retained seeds: `5` (`368` bytes)
+- **Unit tests**: `5/5` passed (`python -m unittest discover -s tests -v`).
+- **Offline synthetic-fixture seed-filter run** (`results/filter_report.json`; not a fuzzing-coverage result):
+  - Initial seeds: `9` (`567` bytes)
+  - Retained seeds: `5` (`360` bytes)
   - Rejected seeds: `4` (`1` empty, `3` exact duplicates)
   - Unique chunk types: `7` before -> `7` after (`IDAT`, `IEND`, `IHDR`, `gAMA`, `sRGB`, `tEXt`, `tIME`)
   - Unique structural signatures: `4` before -> `4` after
-- **OSS-CRS / libFuzzer integration**: **Not run (blocked)** — Docker daemon unavailable on Windows host.
+- **OSS-CRS / libFuzzer baseline comparison**: **Planned / not run (blocked)** — Docker Desktop Linux engine daemon unavailable on this Windows host.
 
 ## 11. Interpreting the Report
 `results/filter_report.json` records `input_count`, `retained_count`, `rejected_count`, `disposition_counts` (`retained`, `exact_duplicate`, `empty_rejected`, `oversized_rejected`, `symlink_skipped`, `hidden_skipped`, `unsupported_passthrough`, `parse_error_passthrough`, `budget_limit`), `dispositions` (per-file `rel_path`, `sha256`, and `disposition`), `diversity_before`, `diversity_after`, and per-seed `score` and `structure_key`. Supports `--mode png-aware` (default) and `--mode exact-dedup-only`.

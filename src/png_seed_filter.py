@@ -175,11 +175,15 @@ def filter_seeds(
 ) -> dict:
     """Filter and rank candidate seeds into output_dir, returning a deterministic report."""
     cfg = config or FilterConfig()
+    out_root = output_dir.resolve()
+    if input_root is not None:
+        in_root = input_root.resolve()
+        if out_root == in_root or out_root.is_relative_to(in_root) or in_root.is_relative_to(out_root):
+            raise ValueError(f"Input and output directories must not overlap: {in_root} vs {out_root}")
     output_dir.mkdir(parents=True, exist_ok=True)
     for existing in output_dir.iterdir():
         if existing.is_file() or existing.is_symlink():
             existing.unlink()
-    out_root = output_dir.resolve()
 
     seen_hashes: dict[str, str] = {}
     candidates: list[tuple[SeedFeatures, bytes, str]] = []
