@@ -30,15 +30,11 @@ def main() -> int:
         help="Path to write JSON filter report",
     )
     parser.add_argument("--max-output-seeds", type=int, default=100)
-    parser.add_argument("--max-per-structure", type=int, default=2)
     args = parser.parse_args()
 
     input_files = list(args.input_dir.rglob("*")) if args.input_dir.exists() else []
-    cfg = FilterConfig(
-        max_output_seeds=args.max_output_seeds,
-        max_per_structure=args.max_per_structure,
-    )
-    report = filter_seeds(input_files, args.output_dir, cfg)
+    cfg = FilterConfig(max_output_seeds=args.max_output_seeds)
+    report = filter_seeds(input_files, args.output_dir, cfg, input_root=args.input_dir)
     write_report(report, args.report)
     print(
         f"[png-seed-filter] processed={report['input_count']} "

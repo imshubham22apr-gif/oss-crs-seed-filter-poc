@@ -2,6 +2,7 @@
 
 Inspects PNG signatures, chunk sequences, IHDR properties, and boundary/truncation
 features to rank and deduplicate seeds for downstream libFuzzer (e.g., libpng).
+Malformed, truncated, and non-PNG inputs are conservatively passed through by default.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 import hashlib
 import json
+import os
 from pathlib import Path
 import struct
 from typing import Iterable
@@ -21,7 +23,6 @@ DEFAULT_MAX_INPUT_BYTES = 1024 * 1024  # 1 MiB per seed
 DEFAULT_MAX_CHUNKS = 256
 DEFAULT_MAX_OUTPUT_SEEDS = 100
 DEFAULT_MAX_TOTAL_OUTPUT_BYTES = 2 * 1024 * 1024  # 2 MiB total
-DEFAULT_MAX_PER_STRUCTURE = 2
 
 
 @dataclass(frozen=True)
@@ -30,15 +31,17 @@ class FilterConfig:
     max_chunks: int = DEFAULT_MAX_CHUNKS
     max_output_seeds: int = DEFAULT_MAX_OUTPUT_SEEDS
     max_total_output_bytes: int = DEFAULT_MAX_TOTAL_OUTPUT_BYTES
-    max_per_structure: int = DEFAULT_MAX_PER_STRUCTURE
+    drop_empty: bool = True
+    passthrough_malformed: bool = True
 
 
 @dataclass
 class SeedFeatures:
-    filename: str
+    rel_path: str
     size_bytes: int
     sha256: str
     has_png_signature: bool
+    parse_ok: bool
     chunk_types: list[str]
     unique_chunk_types: list[str]
     has_ihdr: bool
@@ -59,7 +62,9 @@ def _is_valid_chunk_type(raw_type: bytes) -> bool:
     )
 
 
-def extract_png_features(filename: str, data: bytes, max_chunks: int = DEFAULT_MAX_CHUNKS) -> SeedFeatures:
+def extract_png_features(
+    rel_path: str, data: bytes, max_chunks: int = DEFAULT_MAX_CHUNKS
+) -> SeedFeatures:
     """Safely extract structural features from a candidate PNG seed."""
     size = len(data)
     digest = hashlib.sha256(data).hexdigest()
@@ -70,10 +75,10 @@ def extract_png_features(filename: str, data: bytes, max_chunks: int = DEFAULT_M
     ihdr_width = ihdr_height = ihdr_bit_depth = ihdr_color_type = ihdr_interlace = None
     has_boundary_length = False
     is_truncated = False
+    parse_ok = has_sig
 
     offset = 8 if has_sig else 0
     if not has_sig and size > 0:
-        # Check if it's a partial PNG signature
         is_truncated = size < 8
 
     chunks_parsed = 0
@@ -81,6 +86,7 @@ def extract_png_features(filename: str, data: bytes, max_chunks: int = DEFAULT_M
         length = struct.unpack(">I", data[offset : offset + 4])[0]
         raw_type = data[offset + 4 : offset + 8]
         if not _is_valid_chunk_type(raw_type):
+            parse_ok = False
             break
 
         ctype = raw_type.decode("ascii")
@@ -105,6 +111,7 @@ def extract_png_features(filename: str, data: bytes, max_chunks: int = DEFAULT_M
 
         if crc_end > size:
             is_truncated = True
+            parse_ok = False
             break
 
         offset = crc_end
@@ -114,7 +121,6 @@ def extract_png_features(filename: str, data: bytes, max_chunks: int = DEFAULT_M
     unique_types = sorted(set(chunk_types))
     ancillary_count = sum(1 for t in unique_types if t not in CRITICAL_CHUNKS)
 
-    # Deterministic scoring: reward signature, chunk diversity, IHDR, boundary lengths, and truncation edge cases
     score = 0.0
     if has_sig:
         score += 10.0
@@ -126,7 +132,6 @@ def extract_png_features(filename: str, data: bytes, max_chunks: int = DEFAULT_M
         score += 3.0
     if is_truncated and len(chunk_types) > 0:
         score += 2.0
-    # Slight preference for compact seeds when scores tie
     score -= min(size, 65536) / 65536.0
 
     structure_key = (
@@ -135,10 +140,11 @@ def extract_png_features(filename: str, data: bytes, max_chunks: int = DEFAULT_M
     )
 
     return SeedFeatures(
-        filename=filename,
+        rel_path=rel_path,
         size_bytes=size,
         sha256=digest,
         has_png_signature=has_sig,
+        parse_ok=parse_ok,
         chunk_types=chunk_types,
         unique_chunk_types=unique_types,
         has_ihdr=has_ihdr,
@@ -154,22 +160,35 @@ def extract_png_features(filename: str, data: bytes, max_chunks: int = DEFAULT_M
     )
 
 
+def _atomic_write(dest: Path, data: bytes) -> None:
+    tmp = dest.with_name(f".{dest.name}.tmp.{os.getpid()}")
+    tmp.write_bytes(data)
+    tmp.replace(dest)
+
+
 def filter_seeds(
     input_files: Iterable[Path],
     output_dir: Path,
     config: FilterConfig | None = None,
+    input_root: Path | None = None,
 ) -> dict:
-    """Filter and rank candidate seeds into output_dir, returning a machine-readable report."""
+    """Filter and rank candidate seeds into output_dir, returning a deterministic report."""
     cfg = config or FilterConfig()
     output_dir.mkdir(parents=True, exist_ok=True)
+    out_root = output_dir.resolve()
 
-    seen_hashes: set[str] = set()
-    candidates: list[tuple[SeedFeatures, Path]] = []
-    rejection_reasons: dict[str, int] = {
-        "empty": 0,
-        "oversized": 0,
+    seen_hashes: dict[str, str] = {}
+    candidates: list[tuple[SeedFeatures, bytes, str]] = []
+    dispositions: list[dict] = []
+    counts = {
+        "retained": 0,
         "exact_duplicate": 0,
-        "structural_duplicate_cap": 0,
+        "empty_rejected": 0,
+        "oversized_rejected": 0,
+        "symlink_skipped": 0,
+        "hidden_skipped": 0,
+        "unsupported_passthrough": 0,
+        "parse_error_passthrough": 0,
         "budget_limit": 0,
     }
 
@@ -178,59 +197,104 @@ def filter_seeds(
     all_chunk_types_before: set[str] = set()
     all_structures_before: set[str] = set()
 
-    for path in sorted(input_files, key=lambda p: p.name):
+    def _rel(p: Path) -> str:
+        if input_root is not None:
+            try:
+                return p.resolve().relative_to(input_root.resolve()).as_posix()
+            except ValueError:
+                pass
+        return p.name
+
+    for path in sorted(input_files, key=lambda p: p.as_posix()):
+        if path.is_symlink():
+            counts["symlink_skipped"] += 1
+            dispositions.append({"rel_path": path.name, "disposition": "symlink_skipped"})
+            continue
+        if path.name.startswith("."):
+            counts["hidden_skipped"] += 1
+            dispositions.append({"rel_path": path.name, "disposition": "hidden_skipped"})
+            continue
         if not path.is_file():
             continue
+
+        rel_path = _rel(path)
         input_count += 1
         size = path.stat().st_size
         input_total_bytes += size
 
-        if size == 0:
-            rejection_reasons["empty"] += 1
+        if size == 0 and cfg.drop_empty:
+            counts["empty_rejected"] += 1
+            dispositions.append({"rel_path": rel_path, "size_bytes": 0, "disposition": "empty_rejected"})
             continue
         if size > cfg.max_input_bytes:
-            rejection_reasons["oversized"] += 1
+            counts["oversized_rejected"] += 1
+            dispositions.append({"rel_path": rel_path, "size_bytes": size, "disposition": "oversized_rejected"})
             continue
 
         data = path.read_bytes()
-        feats = extract_png_features(path.name, data, max_chunks=cfg.max_chunks)
+        feats = extract_png_features(rel_path, data, max_chunks=cfg.max_chunks)
         all_chunk_types_before.update(feats.unique_chunk_types)
         all_structures_before.add(feats.structure_key)
 
         if feats.sha256 in seen_hashes:
-            rejection_reasons["exact_duplicate"] += 1
+            counts["exact_duplicate"] += 1
+            dispositions.append({
+                "rel_path": rel_path,
+                "sha256": feats.sha256,
+                "disposition": "exact_duplicate",
+                "duplicate_of": seen_hashes[feats.sha256],
+            })
             continue
-        seen_hashes.add(feats.sha256)
-        candidates.append((feats, path))
+        seen_hashes[feats.sha256] = rel_path
 
-    # Deterministic ranking: highest score first, then filename
-    candidates.sort(key=lambda item: (-item[0].score, item[0].filename))
+        if not feats.has_png_signature:
+            disp = "unsupported_passthrough"
+        elif not feats.parse_ok:
+            disp = "parse_error_passthrough"
+        else:
+            disp = "retained"
+
+        candidates.append((feats, data, disp))
+
+    candidates.sort(key=lambda item: (-item[0].score, item[0].rel_path))
 
     retained: list[SeedFeatures] = []
-    structure_counts: dict[str, int] = {}
     retained_total_bytes = 0
     all_chunk_types_after: set[str] = set()
     all_structures_after: set[str] = set()
+    used_names: set[str] = set()
 
-    for feats, src_path in candidates:
-        if len(retained) >= cfg.max_output_seeds:
-            rejection_reasons["budget_limit"] += 1
-            continue
-        if retained_total_bytes + feats.size_bytes > cfg.max_total_output_bytes:
-            rejection_reasons["budget_limit"] += 1
-            continue
-        count_for_struct = structure_counts.get(feats.structure_key, 0)
-        if count_for_struct >= cfg.max_per_structure:
-            rejection_reasons["structural_duplicate_cap"] += 1
+    for feats, data, disp in candidates:
+        if len(retained) >= cfg.max_output_seeds or (
+            retained_total_bytes + feats.size_bytes > cfg.max_total_output_bytes
+        ):
+            counts["budget_limit"] += 1
+            dispositions.append({
+                "rel_path": feats.rel_path,
+                "sha256": feats.sha256,
+                "disposition": "budget_limit",
+            })
             continue
 
-        structure_counts[feats.structure_key] = count_for_struct + 1
-        dest_path = output_dir / src_path.name
-        dest_path.write_bytes(src_path.read_bytes())
+        base_name = Path(feats.rel_path).name
+        out_name = base_name if base_name not in used_names else f"{feats.sha256[:8]}_{base_name}"
+        used_names.add(out_name)
+        dest_path = (out_root / out_name).resolve()
+        if not dest_path.is_relative_to(out_root):
+            raise ValueError(f"Output path escape detected: {dest_path}")
+
+        _atomic_write(dest_path, data)
         retained.append(feats)
         retained_total_bytes += feats.size_bytes
         all_chunk_types_after.update(feats.unique_chunk_types)
         all_structures_after.add(feats.structure_key)
+        counts[disp] += 1
+        dispositions.append({
+            "rel_path": feats.rel_path,
+            "out_name": out_name,
+            "sha256": feats.sha256,
+            "disposition": disp,
+        })
 
     return {
         "config": asdict(cfg),
@@ -239,7 +303,7 @@ def filter_seeds(
         "retained_count": len(retained),
         "retained_total_bytes": retained_total_bytes,
         "rejected_count": input_count - len(retained),
-        "rejection_reasons": rejection_reasons,
+        "disposition_counts": counts,
         "diversity_before": {
             "unique_chunk_types": sorted(all_chunk_types_before),
             "unique_chunk_type_count": len(all_chunk_types_before),
@@ -250,6 +314,7 @@ def filter_seeds(
             "unique_chunk_type_count": len(all_chunk_types_after),
             "unique_structure_count": len(all_structures_after),
         },
+        "dispositions": sorted(dispositions, key=lambda d: d["rel_path"]),
         "retained_seeds": [asdict(f) for f in retained],
     }
 

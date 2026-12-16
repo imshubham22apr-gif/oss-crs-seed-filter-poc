@@ -4,18 +4,23 @@
     "max_chunks": 256,
     "max_output_seeds": 100,
     "max_total_output_bytes": 2097152,
-    "max_per_structure": 2
+    "drop_empty": true,
+    "passthrough_malformed": true
   },
   "input_count": 9,
   "input_total_bytes": 575,
   "retained_count": 5,
   "retained_total_bytes": 368,
   "rejected_count": 4,
-  "rejection_reasons": {
-    "empty": 1,
-    "oversized": 0,
+  "disposition_counts": {
+    "retained": 4,
     "exact_duplicate": 3,
-    "structural_duplicate_cap": 0,
+    "empty_rejected": 1,
+    "oversized_rejected": 0,
+    "symlink_skipped": 0,
+    "hidden_skipped": 0,
+    "unsupported_passthrough": 1,
+    "parse_error_passthrough": 0,
     "budget_limit": 0
   },
   "diversity_before": {
@@ -44,12 +49,68 @@
     "unique_chunk_type_count": 7,
     "unique_structure_count": 4
   },
+  "dispositions": [
+    {
+      "rel_path": "boundary_zero_width.png",
+      "out_name": "boundary_zero_width.png",
+      "sha256": "1468d26795d28631022ce678e1a384afc67b62454e008f4d1d096de5ccc7fcaf",
+      "disposition": "retained"
+    },
+    {
+      "rel_path": "empty.bin",
+      "size_bytes": 0,
+      "disposition": "empty_rejected"
+    },
+    {
+      "rel_path": "minimal_0.png",
+      "out_name": "minimal_0.png",
+      "sha256": "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
+      "disposition": "retained"
+    },
+    {
+      "rel_path": "minimal_1.png",
+      "sha256": "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
+      "disposition": "exact_duplicate",
+      "duplicate_of": "minimal_0.png"
+    },
+    {
+      "rel_path": "minimal_2.png",
+      "sha256": "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
+      "disposition": "exact_duplicate",
+      "duplicate_of": "minimal_0.png"
+    },
+    {
+      "rel_path": "minimal_3.png",
+      "sha256": "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
+      "disposition": "exact_duplicate",
+      "duplicate_of": "minimal_0.png"
+    },
+    {
+      "rel_path": "random_noise.bin",
+      "out_name": "random_noise.bin",
+      "sha256": "0cad768921819fe33d26ff6e521068ae72a3e431874cb69c67706048ce8eae87",
+      "disposition": "unsupported_passthrough"
+    },
+    {
+      "rel_path": "rich_ancillary.png",
+      "out_name": "rich_ancillary.png",
+      "sha256": "e1737f6b02bdb3104ae9ce21caf7eedf774368d0c83950496414a0a2a4223fce",
+      "disposition": "retained"
+    },
+    {
+      "rel_path": "truncated_idat.png",
+      "out_name": "truncated_idat.png",
+      "sha256": "ee6a6b3279edfc51819671a95b4e687263856847c41d08ccfbc0a73d94bfd8f2",
+      "disposition": "retained"
+    }
+  ],
   "retained_seeds": [
     {
-      "filename": "rich_ancillary.png",
+      "rel_path": "rich_ancillary.png",
       "size_bytes": 149,
       "sha256": "e1737f6b02bdb3104ae9ce21caf7eedf774368d0c83950496414a0a2a4223fce",
       "has_png_signature": true,
+      "parse_ok": true,
       "chunk_types": [
         "IHDR",
         "gAMA",
@@ -80,10 +141,11 @@
       "structure_key": "sig=1|types=IDAT,IEND,IHDR,gAMA,sRGB,tEXt,tIME|ct=6|bd=8|trunc=0"
     },
     {
-      "filename": "boundary_zero_width.png",
+      "rel_path": "boundary_zero_width.png",
       "size_bytes": 69,
       "sha256": "1468d26795d28631022ce678e1a384afc67b62454e008f4d1d096de5ccc7fcaf",
       "has_png_signature": true,
+      "parse_ok": true,
       "chunk_types": [
         "IHDR",
         "IDAT",
@@ -106,10 +168,11 @@
       "structure_key": "sig=1|types=IDAT,IEND,IHDR|ct=2|bd=8|trunc=0"
     },
     {
-      "filename": "minimal_0.png",
+      "rel_path": "minimal_0.png",
       "size_bytes": 69,
       "sha256": "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
       "has_png_signature": true,
+      "parse_ok": true,
       "chunk_types": [
         "IHDR",
         "IDAT",
@@ -132,10 +195,11 @@
       "structure_key": "sig=1|types=IDAT,IEND,IHDR|ct=2|bd=8|trunc=0"
     },
     {
-      "filename": "truncated_idat.png",
+      "rel_path": "truncated_idat.png",
       "size_bytes": 61,
       "sha256": "ee6a6b3279edfc51819671a95b4e687263856847c41d08ccfbc0a73d94bfd8f2",
       "has_png_signature": true,
+      "parse_ok": true,
       "chunk_types": [
         "IHDR",
         "IDAT"
@@ -156,10 +220,11 @@
       "structure_key": "sig=1|types=IDAT,IHDR|ct=2|bd=8|trunc=0"
     },
     {
-      "filename": "random_noise.bin",
+      "rel_path": "random_noise.bin",
       "size_bytes": 20,
       "sha256": "0cad768921819fe33d26ff6e521068ae72a3e431874cb69c67706048ce8eae87",
       "has_png_signature": false,
+      "parse_ok": false,
       "chunk_types": [],
       "unique_chunk_types": [],
       "has_ihdr": false,
