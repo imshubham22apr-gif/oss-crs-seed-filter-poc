@@ -1,0 +1,13 @@
+{
+  "oss_crs": {
+    "repository": "https://github.com/ossf/oss-crs",
+    "commit": "39592dcb66b30df429c6446729f16a9def1fffc2"
+  },
+  "target": {
+    "oss_fuzz_project": "https://github.com/google/oss-fuzz/tree/master/projects/libpng",
+    "harness": "libpng_read_fuzzer",
+    "language": "c++",
+    "sanitizer": "address",
+    "fuzzing_engine": "libfuzzer"
+  }
+}

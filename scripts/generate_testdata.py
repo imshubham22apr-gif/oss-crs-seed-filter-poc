@@ -48,8 +48,8 @@ def main() -> None:
     boundary_png = PNG_SIG + make_ihdr(0, 1) + minimal_idat + iend
     (out / "boundary_zero_width.png").write_bytes(boundary_png)
 
-    # 4. Truncated PNG (cut mid-IDAT)
-    (out / "truncated_idat.png").write_bytes(minimal_png[:-8])
+    # 4. Truncated PNG (cut mid-IDAT: remove 12-byte IEND + last 4 bytes of IDAT)
+    (out / "truncated_idat.png").write_bytes(minimal_png[:-16])
 
     # 5. Empty and non-PNG noise
     (out / "empty.bin").write_bytes(b"")

@@ -12,7 +12,7 @@ png-seed-filter:
   cpuset: "0-3"
   memory: "2G"
   source:
-    local_path: ..
+    local_path: .
 
 crs-libfuzzer:
   cpuset: "4-7"

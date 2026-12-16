@@ -176,6 +176,9 @@ def filter_seeds(
     """Filter and rank candidate seeds into output_dir, returning a deterministic report."""
     cfg = config or FilterConfig()
     output_dir.mkdir(parents=True, exist_ok=True)
+    for existing in output_dir.iterdir():
+        if existing.is_file() or existing.is_symlink():
+            existing.unlink()
     out_root = output_dir.resolve()
 
     seen_hashes: dict[str, str] = {}

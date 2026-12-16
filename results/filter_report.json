@@ -9,19 +9,19 @@
     "mode": "png-aware"
   },
   "input_count": 9,
-  "input_total_bytes": 575,
+  "input_total_bytes": 567,
   "retained_count": 5,
-  "retained_total_bytes": 368,
+  "retained_total_bytes": 360,
   "rejected_count": 4,
   "disposition_counts": {
-    "retained": 4,
+    "retained": 3,
     "exact_duplicate": 3,
     "empty_rejected": 1,
     "oversized_rejected": 0,
     "symlink_skipped": 0,
     "hidden_skipped": 0,
     "unsupported_passthrough": 1,
-    "parse_error_passthrough": 0,
+    "parse_error_passthrough": 1,
     "budget_limit": 0
   },
   "diversity_before": {
@@ -101,8 +101,8 @@
     {
       "rel_path": "truncated_idat.png",
       "out_name": "truncated_idat.png",
-      "sha256": "ee6a6b3279edfc51819671a95b4e687263856847c41d08ccfbc0a73d94bfd8f2",
-      "disposition": "retained"
+      "sha256": "f40b20919b27442e6fa83f0ba2fa608e5d3b51d40b1ab16a583083dabc6211b6",
+      "disposition": "parse_error_passthrough"
     }
   ],
   "retained_seeds": [
@@ -140,6 +140,31 @@
       "is_truncated": false,
       "score": 37.9977,
       "structure_key": "sig=1|types=IDAT,IEND,IHDR,gAMA,sRGB,tEXt,tIME|ct=6|bd=8|trunc=0"
+    },
+    {
+      "rel_path": "truncated_idat.png",
+      "size_bytes": 53,
+      "sha256": "f40b20919b27442e6fa83f0ba2fa608e5d3b51d40b1ab16a583083dabc6211b6",
+      "has_png_signature": true,
+      "parse_ok": false,
+      "chunk_types": [
+        "IHDR",
+        "IDAT"
+      ],
+      "unique_chunk_types": [
+        "IDAT",
+        "IHDR"
+      ],
+      "has_ihdr": true,
+      "ihdr_width": 1,
+      "ihdr_height": 1,
+      "ihdr_bit_depth": 8,
+      "ihdr_color_type": 2,
+      "ihdr_interlace": 0,
+      "has_boundary_length": true,
+      "is_truncated": true,
+      "score": 23.9992,
+      "structure_key": "sig=1|types=IDAT,IHDR|ct=2|bd=8|trunc=1"
     },
     {
       "rel_path": "boundary_zero_width.png",
@@ -194,31 +219,6 @@
       "is_truncated": false,
       "score": 23.9989,
       "structure_key": "sig=1|types=IDAT,IEND,IHDR|ct=2|bd=8|trunc=0"
-    },
-    {
-      "rel_path": "truncated_idat.png",
-      "size_bytes": 61,
-      "sha256": "ee6a6b3279edfc51819671a95b4e687263856847c41d08ccfbc0a73d94bfd8f2",
-      "has_png_signature": true,
-      "parse_ok": true,
-      "chunk_types": [
-        "IHDR",
-        "IDAT"
-      ],
-      "unique_chunk_types": [
-        "IDAT",
-        "IHDR"
-      ],
-      "has_ihdr": true,
-      "ihdr_width": 1,
-      "ihdr_height": 1,
-      "ihdr_bit_depth": 8,
-      "ihdr_color_type": 2,
-      "ihdr_interlace": 0,
-      "has_boundary_length": true,
-      "is_truncated": false,
-      "score": 21.9991,
-      "structure_key": "sig=1|types=IDAT,IHDR|ct=2|bd=8|trunc=0"
     },
     {
       "rel_path": "random_noise.bin",
