@@ -30,10 +30,16 @@ def main() -> int:
         help="Path to write JSON filter report",
     )
     parser.add_argument("--max-output-seeds", type=int, default=100)
+    parser.add_argument(
+        "--mode",
+        choices=["png-aware", "exact-dedup-only"],
+        default="png-aware",
+        help="Filtering mode: png-aware (default) or exact-dedup-only",
+    )
     args = parser.parse_args()
 
     input_files = list(args.input_dir.rglob("*")) if args.input_dir.exists() else []
-    cfg = FilterConfig(max_output_seeds=args.max_output_seeds)
+    cfg = FilterConfig(max_output_seeds=args.max_output_seeds, mode=args.mode)
     report = filter_seeds(input_files, args.output_dir, cfg, input_root=args.input_dir)
     write_report(report, args.report)
     print(

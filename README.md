@@ -71,7 +71,7 @@ uv run oss-crs run --compose-file compose/custom-seed-filter.yaml --fuzz-proj-pa
 - **OSS-CRS / libFuzzer integration**: **Not run (blocked)** — Docker daemon unavailable on Windows host.
 
 ## 11. Interpreting the Report
-`results/filter_report.json` records `input_count`, `retained_count`, `rejected_count`, `rejection_reasons`, `diversity_before`, `diversity_after`, and per-seed `score` and `structure_key`.
+`results/filter_report.json` records `input_count`, `retained_count`, `rejected_count`, `disposition_counts` (`retained`, `exact_duplicate`, `empty_rejected`, `oversized_rejected`, `symlink_skipped`, `hidden_skipped`, `unsupported_passthrough`, `parse_error_passthrough`, `budget_limit`), `dispositions` (per-file `rel_path`, `sha256`, and `disposition`), `diversity_before`, `diversity_after`, and per-seed `score` and `structure_key`. Supports `--mode png-aware` (default) and `--mode exact-dedup-only`.
 
 ## 12. Known Limits & Next Steps
 - Full `oss-crs` container execution and `libpng_read_fuzzer` coverage/crash comparison require running the compose files on a Linux/Docker host.

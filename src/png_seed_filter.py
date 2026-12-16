@@ -33,6 +33,7 @@ class FilterConfig:
     max_total_output_bytes: int = DEFAULT_MAX_TOTAL_OUTPUT_BYTES
     drop_empty: bool = True
     passthrough_malformed: bool = True
+    mode: str = "png-aware"  # "png-aware" or "exact-dedup-only"
 
 
 @dataclass
@@ -256,7 +257,10 @@ def filter_seeds(
 
         candidates.append((feats, data, disp))
 
-    candidates.sort(key=lambda item: (-item[0].score, item[0].rel_path))
+    if cfg.mode == "png-aware":
+        candidates.sort(key=lambda item: (-item[0].score, item[0].rel_path))
+    else:
+        candidates.sort(key=lambda item: item[0].rel_path)
 
     retained: list[SeedFeatures] = []
     retained_total_bytes = 0

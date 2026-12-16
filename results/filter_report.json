@@ -5,7 +5,8 @@
     "max_output_seeds": 100,
     "max_total_output_bytes": 2097152,
     "drop_empty": true,
-    "passthrough_malformed": true
+    "passthrough_malformed": true,
+    "mode": "png-aware"
   },
   "input_count": 9,
   "input_total_bytes": 575,
